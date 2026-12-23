@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { areReviewRoutesEnabled } from '@/lib/review-routes'
+import { limitedFetch } from '@/lib/limitedFetch'
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
@@ -18,6 +19,7 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: limitedFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll()
