@@ -5,18 +5,16 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import AuthThemeSync from '@/components/AuthThemeSync'
 import Icon from '@/components/Icon'
 import { createClient } from '@/lib/supabase-client'
-import { useRooms } from '@/hooks/useRooms'
 
 function ConfirmContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { rooms, loaded } = useRooms()
   const confirmedRef = useRef(false)
   const [error, setError] = useState('')
   const confirmErrorMessage = 'Ссылка некорректна, уже была использована или её срок действия истёк'
 
   useEffect(() => {
-    if (!loaded || confirmedRef.current) return
+    if (confirmedRef.current) return
     confirmedRef.current = true
 
     const tokenHashParam = searchParams.get('token_hash')
@@ -52,15 +50,6 @@ function ConfirmContent() {
           }
         }
 
-        const participantIds = rooms.map(room => room.participantId).filter(Boolean)
-        if (participantIds.length > 0) {
-          await fetch('/api/auth/claim', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ participantIds }),
-          })
-        }
-
         router.push('/welcome')
         router.refresh()
       } catch (err: unknown) {
@@ -69,7 +58,7 @@ function ConfirmContent() {
     }
 
     void confirm()
-  }, [confirmErrorMessage, loaded, rooms, router, searchParams])
+  }, [confirmErrorMessage, router, searchParams])
 
   const isError = Boolean(error)
   const shellWidth = 'w-[400px] app-mobile:w-[calc(100%-32px)]'

@@ -1,13 +1,21 @@
 import type { User } from '@supabase/supabase-js'
 import { prisma } from '@/lib/prisma'
 
+export const MAX_NAME_LENGTH = 64
+const MAX_METADATA_LENGTH = 4096
+
 type AuthMetadataClient = {
   auth: {
     updateUser(attributes: { data: Record<string, unknown> }): Promise<{ error: Error | null }>
   }
 }
 
+// Метаданные пользователь меняет и в обход сайта, поэтому длину режем при чтении
 function getMetadataName(user: User): string {
+  return readMetadataName(user).slice(0, MAX_NAME_LENGTH)
+}
+
+function readMetadataName(user: User): string {
   const metadataName = typeof user.user_metadata?.name === 'string' ? user.user_metadata.name.trim() : ''
   if (metadataName) return metadataName
 
@@ -97,6 +105,9 @@ export async function syncAuthUserName(
   if (!resolvedName) return
 
   const metadata = user.user_metadata ?? {}
+  // updateUser кладёт сессию в cookie: огромные метаданные вешают сервер
+  if (JSON.stringify(metadata).length > MAX_METADATA_LENGTH) return
+
   const nameMatches = typeof metadata.name === 'string' && metadata.name.trim() === resolvedName
   const displayNameMatches = typeof metadata.display_name === 'string' && metadata.display_name.trim() === resolvedName
   const fullNameMatches = typeof metadata.full_name === 'string' && metadata.full_name.trim() === resolvedName

@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, useEffect, useCallback } from 'react'
+import { toast } from 'sonner'
 import { FilesetResolver, PoseLandmarker, DrawingUtils } from '@mediapipe/tasks-vision'
 import NumberFlow from '@number-flow/react'
 import Icon from '@/components/Icon'
@@ -477,9 +478,11 @@ export default function CameraWorkout({ participantId, discipline, onSessionSave
         onSessionSaved()
       } else {
         console.error('Failed to save session:', res.status)
+        toast.error('не удалось сохранить результат, войдите заново')
       }
     } catch (e) {
       console.error(e)
+      toast.error('не удалось сохранить результат, проверьте интернет')
     } finally {
       setSaving(false)
     }

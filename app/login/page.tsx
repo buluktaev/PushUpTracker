@@ -9,14 +9,12 @@ import Icon from '@/components/Icon'
 import Input from '@/components/Input'
 import RevealSection from '@/components/RevealSection'
 import TextButton from '@/components/TextButton'
-import { useRooms } from '@/hooks/useRooms'
 import { safeNextPath } from '@/lib/safeNextPath'
 import { createClient } from '@/lib/supabase-client'
 
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { rooms } = useRooms({ hydrateFromServer: false })
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -63,15 +61,6 @@ function LoginContent() {
           throw new Error('неверный email или пароль')
         }
         throw authError
-      }
-
-      const participantIds = rooms.map(room => room.participantId).filter(Boolean)
-      if (participantIds.length > 0) {
-        await fetch('/api/auth/claim', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ participantIds }),
-        })
       }
 
       const next = safeNextPath(searchParams.get('next'))

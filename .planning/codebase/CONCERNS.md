@@ -29,7 +29,7 @@
 - Fix approach: Add Supabase auth check; verify participantId belongs to room owned/joined by authenticated user. Query participant's room and check user's membership
 
 **Admin DELETE endpoint hardcoded secret:**
-- Issue: `/api/admin/rooms/[code]/route.ts` uses hardcoded hex string `SECRET = 'REMOVED'` for authentication
+- Issue: `/api/admin/rooms/[code]/route.ts` uses hardcoded hex string `SECRET = '<removed>'` for authentication
 - Files: `app/api/admin/rooms/[code]/route.ts` (line 4)
 - Impact: Secret exposed in source code (git history, any clone). If leaked, attacker can delete any room. No audit trail of who deleted what
 - Fix approach: Move to `process.env.ADMIN_API_KEY`, rotate in Render Dashboard. Add timestamped logging for delete operations. Consider OAuth/session-based admin auth instead
