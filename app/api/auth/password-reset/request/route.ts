@@ -21,6 +21,12 @@ function resolvePublicOrigin(request: Request) {
     return envOrigin
   }
 
+  // Заголовки присылает клиент: в проде по ним нельзя строить ссылку сброса пароля
+  if (process.env.NODE_ENV === 'production') {
+    console.error('APP_PUBLIC_URL is not set: password reset falls back to the Supabase Site URL')
+    return null
+  }
+
   const forwardedHost = request.headers.get('x-forwarded-host')
   if (forwardedHost) {
     const forwardedProto = request.headers.get('x-forwarded-proto') ?? 'https'
@@ -75,9 +81,10 @@ export async function POST(request: Request) {
   )
 
   const origin = resolvePublicOrigin(request)
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/reset-password`,
-  })
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    email,
+    origin ? { redirectTo: `${origin}/reset-password` } : undefined
+  )
 
   if (error) {
     if (error.status === 429 || error.code === 'over_email_send_rate_limit') {

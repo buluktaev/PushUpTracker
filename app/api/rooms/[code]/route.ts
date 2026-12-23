@@ -83,6 +83,10 @@ export async function GET(
     const { code } = await params
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     let room:
       | {
           id: string
@@ -185,7 +189,7 @@ export async function GET(
       name: room.name,
       code: room.code,
       discipline: room.discipline,
-      isOwner: room.ownerId === user?.id,
+      isOwner: room.ownerId === user.id,
       leaderboard,
       stats,
     })

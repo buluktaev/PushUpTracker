@@ -10,6 +10,7 @@ import Input from '@/components/Input'
 import RevealSection from '@/components/RevealSection'
 import TextButton from '@/components/TextButton'
 import { useRooms } from '@/hooks/useRooms'
+import { safeNextPath } from '@/lib/safeNextPath'
 import { createClient } from '@/lib/supabase-client'
 
 function LoginContent() {
@@ -73,7 +74,7 @@ function LoginContent() {
         })
       }
 
-      const next = searchParams.get('next') ?? '/'
+      const next = safeNextPath(searchParams.get('next'))
       router.push(next)
     } catch (error: unknown) {
       setServerError(error instanceof Error ? error.message : 'ошибка авторизации')

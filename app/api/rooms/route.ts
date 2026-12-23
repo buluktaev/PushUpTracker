@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -8,7 +9,7 @@ import { ROOM_CODE_LENGTH } from '@/lib/roomCode'
 function generateCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   return Array.from({ length: ROOM_CODE_LENGTH }, () =>
-    chars[Math.floor(Math.random() * chars.length)]
+    chars[randomInt(chars.length)]
   ).join('')
 }
 
