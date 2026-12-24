@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { readJson } from '@/lib/readJson'
 import { createClient } from '@/lib/supabase-server'
 import { verifyPassword } from '@/lib/verify-password'
 
@@ -34,10 +34,6 @@ function calculateStreakDays(sessionDates: string[], today: string): number {
   }
 
   return streak
-}
-
-function isMissingColumnError(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2022'
 }
 
 function augmentLeaderboardForDev(code: string, leaderboard: LeaderboardParticipant[]) {
@@ -87,93 +83,58 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    let room:
-      | {
-          id: string
-          name: string
-          code: string
-          discipline: string
-          ownerId: string | null
-          participants: Array<{
-            id: string
-            name: string
-            sessions: Array<{ value: number; date: string }>
-          }>
-        }
-      | null = null
-
-    try {
-      room = await prisma.room.findUnique({
-        where: { code: code.toUpperCase() },
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          discipline: true,
-          ownerId: true,
-          participants: {
-            select: {
-              id: true,
-              name: true,
-              sessions: {
-                select: {
-                  value: true,
-                  date: true,
-                },
-              },
-            },
+    const room = await prisma.room.findUnique({
+      where: { code: code.toUpperCase() },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        discipline: true,
+        ownerId: true,
+        participants: {
+          select: {
+            id: true,
+            name: true,
+            userId: true,
+            removedAt: true,
           },
         },
-      })
-    } catch (err) {
-      if (!isMissingColumnError(err)) throw err
-      const legacyRoom = await prisma.room.findUnique({
-        where: { code: code.toUpperCase() },
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          participants: {
-            select: {
-              id: true,
-              name: true,
-              sessions: {
-                select: {
-                  value: true,
-                  date: true,
-                },
-              },
-            },
-          },
-        },
-      })
-      room = legacyRoom
-        ? {
-            ...legacyRoom,
-            discipline: 'pushups',
-            ownerId: null,
-          }
-        : null
-    }
-
+      },
+    })
     if (!room) {
       return NextResponse.json({ error: 'Комната не найдена' }, { status: 404 })
     }
 
+    if (room.participants.some(p => p.userId === user.id && p.removedAt)) {
+      return NextResponse.json({ error: 'Владелец исключил вас из комнаты' }, { status: 403 })
+    }
+
+    // Строк не больше, чем участников × дней, сколько бы тренировок ни записали
+    const days = await prisma.session.groupBy({
+      by: ['participantId', 'date'],
+      where: { participant: { roomId: room.id } },
+      _sum: { value: true },
+      _max: { value: true },
+      _count: true,
+    })
     const today = new Date().toISOString().split('T')[0]
 
     const leaderboard = augmentLeaderboardForDev(
       room.code,
       room.participants
-      .map(p => ({
-        id: p.id,
-        name: p.name,
-        totalValue: p.sessions.reduce((s, x) => s + x.value, 0),
-        sessionsCount: p.sessions.length,
-        bestSession: p.sessions.length > 0 ? Math.max(...p.sessions.map(s => s.value)) : 0,
-        streakDays: calculateStreakDays(p.sessions.map(s => s.date), today),
-        activeToday: p.sessions.some(s => s.date === today),
-      }))
+      .filter(p => !p.removedAt)
+      .map(p => {
+        const own = days.filter(day => day.participantId === p.id)
+        return {
+          id: p.id,
+          name: p.name,
+          totalValue: own.reduce((sum, day) => sum + (day._sum.value ?? 0), 0),
+          sessionsCount: own.reduce((sum, day) => sum + day._count, 0),
+          bestSession: own.reduce((best, day) => Math.max(best, day._max.value ?? 0), 0),
+          streakDays: calculateStreakDays(own.map(day => day.date), today),
+          activeToday: own.some(day => day.date === today),
+        }
+      })
       .sort((a, b) => b.totalValue - a.totalValue)
     )
 
@@ -213,9 +174,9 @@ export async function PATCH(
     if (!room) return NextResponse.json({ error: 'Комната не найдена' }, { status: 404 })
     if (room.ownerId !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    const { name } = await request.json()
+    const { name } = await readJson(request)
     if (name !== undefined) {
-      if (!name?.trim()) return NextResponse.json({ error: 'Название обязательно' }, { status: 400 })
+      if (typeof name !== 'string' || !name.trim()) return NextResponse.json({ error: 'Название обязательно' }, { status: 400 })
       if (name.trim().length > 64) return NextResponse.json({ error: 'Не более 64 символов' }, { status: 400 })
       const updated = await prisma.room.update({ where: { id: room.id }, data: { name: name.trim() } })
       return NextResponse.json({ name: updated.name })
@@ -252,7 +213,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const { roomName, password } = await request.json()
+    const { roomName, password } = await readJson(request)
     if (typeof roomName !== 'string' || roomName !== room.name) {
       return NextResponse.json({ error: 'Название комнаты не совпадает' }, { status: 400 })
     }

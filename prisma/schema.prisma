@@ -29,8 +29,11 @@ model Participant {
   name      String
   userId    String?   // nullable: существующие записи не имеют userId
   createdAt DateTime  @default(now())
+  removedAt DateTime? // исключён владельцем: войти по коду снова нельзя
   room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
   sessions  Session[]
+
+  @@unique([roomId, userId])
 }
 
 model Session {

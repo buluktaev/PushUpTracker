@@ -117,7 +117,14 @@ function HomePageContent({ initialProfileName = '' }: { initialProfileName?: str
       if (!response.ok) {
         throw new Error(data.error || 'Ошибка создания комнаты')
       }
-      router.push(`/room/${data.code}?created=1&name=${encodeURIComponent(trimmedName)}`)
+      addRoom({
+        roomCode: data.code,
+        participantId: data.participant.id,
+        name: data.participant.name,
+        roomName: data.name,
+        discipline: data.discipline,
+      })
+      router.push(`/room/${data.code}`)
     } catch (error: unknown) {
       setRoomNameServerError(error instanceof Error ? error.message : 'Ошибка создания комнаты')
       setLoading(false)

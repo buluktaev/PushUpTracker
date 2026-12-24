@@ -49,10 +49,16 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 APP_PUBLIC_URL=http://localhost:3000
 ADMIN_API_KEY=change-me
+DATABASE_CA_CERT=
+TRUSTED_PROXY_COUNT=1
 NEXT_PUBLIC_ENABLE_REVIEW_ROUTES=false
 ```
 
 `DATABASE_URL` is used by Prisma CLI through `prisma.config.ts`. The runtime Prisma client is configured in `lib/prisma.ts` with `@prisma/adapter-pg`.
+
+For any non-local database the server certificate is always verified, `sslmode` in the URL is ignored. If the provider signs it with its own CA (Supabase does), put that CA certificate in `DATABASE_CA_CERT` (PEM, line breaks may be written as `\n`). In Supabase it is under Database Settings → SSL Configuration. Prisma CLI has its own check: add `sslaccept=strict&sslrootcert=<path>` to the URL used for migrations.
+
+`TRUSTED_PROXY_COUNT` is the number of proxies in front of the app that append to `X-Forwarded-For`. A wrong value makes all visitors share one rate limit or lets a client fake its address.
 
 ## Scripts
 

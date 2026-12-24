@@ -2,7 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { areReviewRoutesEnabled } from '@/lib/review-routes'
-import { limitedFetch } from '@/lib/limitedFetch'
+import { createAuthFetch } from '@/lib/authFetch'
+import { clientIp } from '@/lib/clientIp'
+import { cookieOptions } from '@/lib/supabase-cookies'
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
@@ -15,16 +17,19 @@ export async function middleware(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request })
 
+  const authFetch = createAuthFetch(clientIp(request.headers))
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      global: { fetch: limitedFetch },
+      cookieOptions,
+      global: { fetch: authFetch.fetch },
       cookies: {
         getAll() {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
+          if (authFetch.keepSession()) return
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )

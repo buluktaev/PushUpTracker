@@ -5,8 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import AuthThemeSync from '@/components/AuthThemeSync'
 import ForgotPasswordScreen from '@/components/ForgotPasswordScreen'
+import { isEmail } from '@/lib/email'
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const RESEND_COOLDOWN_MS = 30 * 1000
 const BLOCKED_MESSAGE = 'лимит исчерпан — подождите перед повторной отправкой'
 
@@ -51,7 +51,7 @@ function ForgotPasswordContent() {
   const searchParams = useSearchParams()
   const sentFlag = searchParams.get('sent') === '1'
   const sentEmail = (searchParams.get('email') ?? '').trim()
-  const sentMode = sentFlag && EMAIL_PATTERN.test(sentEmail)
+  const sentMode = sentFlag && isEmail(sentEmail)
 
   const [email, setEmail] = useState(sentEmail)
   const [submitted, setSubmitted] = useState(false)
@@ -120,7 +120,7 @@ function ForgotPasswordContent() {
   }, [blockedUntil, cooldownUntil, sentEmail, sentMode])
 
   const trimmedEmail = email.trim()
-  const looksLikeEmail = EMAIL_PATTERN.test(trimmedEmail)
+  const looksLikeEmail = isEmail(trimmedEmail)
   const emailRequiredError = submitted && trimmedEmail.length === 0
   const emailInvalidError = submitted && trimmedEmail.length > 0 && !looksLikeEmail
   const emailCaption = emailRequiredError

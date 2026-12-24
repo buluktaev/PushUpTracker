@@ -8,6 +8,7 @@ import AuthThemeSync from '@/components/AuthThemeSync'
 import Icon from '@/components/Icon'
 import Input from '@/components/Input'
 import RevealSection from '@/components/RevealSection'
+import { isEmail } from '@/lib/email'
 import { createClient } from '@/lib/supabase-client'
 
 export default function RegisterPage() {
@@ -18,7 +19,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState('')
 
-  const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  const looksLikeEmail = isEmail(email)
   const emailRequiredError = submitted && email.trim().length === 0
   const passwordRequiredError = submitted && password.trim().length === 0
   const invalidEmailError = submitted && email.trim().length > 0 && !looksLikeEmail

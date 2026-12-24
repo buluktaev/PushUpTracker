@@ -17,14 +17,18 @@ export async function DELETE(
     if (room.ownerId !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const participant = await prisma.participant.findUnique({ where: { id } })
-    if (!participant || participant.roomId !== room.id) {
+    if (!participant || participant.removedAt || participant.roomId !== room.id) {
       return NextResponse.json({ error: 'Участник не найден' }, { status: 404 })
     }
     if (participant.userId === user.id) {
       return NextResponse.json({ error: 'Нельзя кикнуть владельца' }, { status: 400 })
     }
 
-    await prisma.participant.delete({ where: { id } })
+    // Запись остаётся как запрет на повторный вход, результаты удаляются
+    await prisma.$transaction([
+      prisma.session.deleteMany({ where: { participantId: id } }),
+      prisma.participant.update({ where: { id }, data: { removedAt: new Date() } }),
+    ])
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error(err)

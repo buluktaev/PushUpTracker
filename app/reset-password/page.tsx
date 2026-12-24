@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import AuthThemeSync from '@/components/AuthThemeSync'
 import ResetPasswordScreen from '@/components/ResetPasswordScreen'
+import { isRecoverySession } from '@/lib/recoverySession'
 import { createClient } from '@/lib/supabase-client'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -108,6 +109,7 @@ export default function ResetPasswordPage() {
 
       if (
         session &&
+        isRecoverySession(session.access_token) &&
         (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && recoveryHintFromUrl))
       ) {
         finishRecovery()
@@ -136,7 +138,7 @@ export default function ResetPasswordPage() {
           const session = (await supabase.auth.getSession()).data.session
           if (cancelled) return
 
-          if (session && (recoveryDetected || hasFreshRecoveryMarker() || recoveryHintFromUrl)) {
+          if (session && isRecoverySession(session.access_token) && (recoveryDetected || hasFreshRecoveryMarker() || recoveryHintFromUrl)) {
             finishRecovery()
             return
           }
@@ -147,7 +149,7 @@ export default function ResetPasswordPage() {
         const finalSession = (await supabase.auth.getSession()).data.session
         if (cancelled) return
 
-        if (finalSession && (recoveryDetected || hasFreshRecoveryMarker() || recoveryHintFromUrl)) {
+        if (finalSession && isRecoverySession(finalSession.access_token) && (recoveryDetected || hasFreshRecoveryMarker() || recoveryHintFromUrl)) {
           finishRecovery()
           return
         }
@@ -164,7 +166,7 @@ export default function ResetPasswordPage() {
       const session = (await supabase.auth.getSession()).data.session
       if (cancelled) return
 
-      if (session && hasMarker) {
+      if (session && isRecoverySession(session.access_token) && hasMarker) {
         recoveryResolved = true
         setMode('form')
         return
@@ -230,6 +232,13 @@ export default function ResetPasswordPage() {
 
     try {
       const supabase = createClient()
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session || !isRecoverySession(session.access_token)) {
+        clearRecoveryMarker()
+        setMode('invalid')
+        setLoading(false)
+        return
+      }
       const { error } = await supabase.auth.updateUser({ password })
 
       if (error) {

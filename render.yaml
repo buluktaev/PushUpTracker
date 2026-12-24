@@ -10,6 +10,8 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_CA_CERT
+        sync: false
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -29,10 +31,12 @@ services:
     dockerfilePath: ./Dockerfile
     plan: free
     region: frankfurt
-    branch: staging
+    branch: main
     autoDeployTrigger: off
     envVars:
       - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA_CERT
         sync: false
       - key: NEXT_PUBLIC_SUPABASE_URL
         sync: false

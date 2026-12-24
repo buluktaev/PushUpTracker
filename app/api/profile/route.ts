@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { readJson } from '@/lib/readJson'
 import { createClient } from '@/lib/supabase-server'
 import { ensureProfile, MAX_NAME_LENGTH, syncAuthUserName } from '@/lib/profile'
 
@@ -10,8 +11,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await request.json().catch(() => ({}))
-    if (typeof body?.name === 'string' && body.name.trim().length > 0) {
+    const body = await readJson(request)
+    if (typeof body.name === 'string' && body.name.trim().length > 0) {
       if (body.name.trim().length > MAX_NAME_LENGTH) {
         return NextResponse.json({ error: `Имя не более ${MAX_NAME_LENGTH} символов` }, { status: 400 })
       }

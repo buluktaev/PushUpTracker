@@ -70,7 +70,7 @@ export default function RoomPage() {
   const router = useRouter()
   const code = (params.code as string).toUpperCase()
 
-  const { rooms, loaded, addRoom, removeRoom, clearRooms, getRoom } = useRooms()
+  const { rooms, loaded, removeRoom, clearRooms, getRoom } = useRooms()
   const leavingRef = useRef(false)
   const switcherRef = useRef<HTMLDivElement>(null)
   const mainScrollRef = useRef<HTMLElement | null>(null)
@@ -154,48 +154,14 @@ export default function RoomPage() {
 
   useEffect(() => {
     if (!loaded) return  // ждём загрузки localStorage
-    async function init() {
-      if (leavingRef.current) return  // навигация уже инициирована в leaveRoom
-      const saved = getRoom(code)
-      if (saved) {
-        setIdentity(saved)
-        return
-      }
-      const isCreator = searchParams.get('created') === '1'
-      if (isCreator) {
-        // Автоматически вступаем — имя берётся из Profile на сервере
-        const res = await fetch(`/api/rooms/${code}/join`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        })
-
-        if (res.status === 401) {
-          router.push('/login')
-          return
-        }
-
-        if (!res.ok) {
-          router.push('/')
-          return
-        }
-
-        const data = await res.json()
-        const roomNameFromUrl = searchParams.get('name') ?? code
-        const saved: SavedRoom = {
-          roomCode: code,
-          participantId: data.id,
-          name: data.name,
-          roomName: roomNameFromUrl,
-        }
-        addRoom(saved)
-        setIdentity(saved)
-        // loading остаётся true, loadRoom запустится через useEffect на identity
-      } else {
-        router.push('/')
-      }
+    if (leavingRef.current) return  // навигация уже инициирована в leaveRoom
+    const saved = getRoom(code)
+    if (saved) {
+      setIdentity(saved)
+    } else {
+      // Вступить можно только на главной по коду: ссылка сама в комнату не добавляет
+      router.push('/')
     }
-    init()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, rooms, loaded])
 

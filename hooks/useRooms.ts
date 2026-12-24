@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createClient } from '@/lib/supabase-client'
 
 export interface SavedRoom {
   roomCode: string
@@ -14,61 +15,16 @@ interface UseRoomsOptions {
   hydrateFromServer?: boolean
 }
 
-const KEY = 'pushup_rooms'
+// Списки хранятся отдельно по аккаунтам: браузером могут пользоваться несколько человек
+const storageKey = (userId: string) => `pushup_rooms:${userId}`
 
-function migrate(): SavedRoom[] {
-  if (typeof window === 'undefined') return []
-  // Migrate old single-room format
-  const old = localStorage.getItem('pushup_identity')
-  if (old) {
-    try {
-      const parsed = JSON.parse(old)
-      if (parsed.roomCode && parsed.participantId && parsed.name) {
-        const rooms: SavedRoom[] = [{
-          roomCode: parsed.roomCode,
-          participantId: parsed.participantId,
-          name: parsed.name,
-          roomName: parsed.roomCode, // fallback — no name stored in old format
-        }]
-        localStorage.setItem(KEY, JSON.stringify(rooms))
-        localStorage.removeItem('pushup_identity')
-        return rooms
-      }
-    } catch {}
-    localStorage.removeItem('pushup_identity')
+function load(userId: string): SavedRoom[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey(userId)) ?? '[]')
+    return Array.isArray(parsed) ? parsed.filter(isSavedRoom) : []
+  } catch {
+    return []
   }
-  return []
-}
-
-function load(): SavedRoom[] {
-  if (typeof window === 'undefined') return []
-  const raw = localStorage.getItem(KEY)
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) return parsed as SavedRoom[]
-    } catch {}
-  }
-  return migrate()
-}
-
-function save(rooms: SavedRoom[]) {
-  localStorage.setItem(KEY, JSON.stringify(rooms))
-}
-
-function mergeRooms(localRooms: SavedRoom[], serverRooms: SavedRoom[]) {
-  const merged = new Map<string, SavedRoom>()
-
-  for (const room of localRooms) {
-    merged.set(room.roomCode, room)
-  }
-
-  for (const room of serverRooms) {
-    const existing = merged.get(room.roomCode)
-    merged.set(room.roomCode, existing ? { ...existing, ...room } : room)
-  }
-
-  return Array.from(merged.values())
 }
 
 function isSavedRoom(room: unknown): room is SavedRoom {
@@ -88,34 +44,36 @@ export function useRooms(options: UseRoomsOptions = {}) {
   const [rooms, setRooms] = useState<SavedRoom[]>([])
   const [loaded, setLoaded] = useState(false)
 
+  const userIdRef = useRef<string | null>(null)
+
+  const save = useCallback((next: SavedRoom[]) => {
+    if (userIdRef.current) localStorage.setItem(storageKey(userIdRef.current), JSON.stringify(next))
+  }, [])
+
   useEffect(() => {
-    const localRooms = load()
-    setRooms(localRooms)
-
-    if (!hydrateFromServer) {
-      setLoaded(true)
-      return
-    }
-
     let cancelled = false
 
-    async function hydrateFromServer() {
+    async function init() {
+      // Списки в старом формате не привязаны к аккаунту
+      localStorage.removeItem('pushup_rooms')
+      localStorage.removeItem('pushup_identity')
+
       try {
+        const { data: { session } } = await createClient().auth.getSession()
+        if (cancelled || !session) return
+        userIdRef.current = session.user.id
+        setRooms(load(session.user.id))
+        if (!hydrateFromServer) return
+
         const res = await fetch('/api/rooms')
         if (!res.ok) return
 
         const data = await res.json()
-        if (!Array.isArray(data.rooms)) return
+        if (cancelled || !Array.isArray(data.rooms)) return
 
         const serverRooms = data.rooms.filter(isSavedRoom)
-
-        if (cancelled) return
-
-        setRooms(prev => {
-          const next = mergeRooms(prev, serverRooms)
-          save(next)
-          return next
-        })
+        setRooms(serverRooms)
+        save(serverRooms)
       } catch {
       } finally {
         if (!cancelled) {
@@ -124,12 +82,12 @@ export function useRooms(options: UseRoomsOptions = {}) {
       }
     }
 
-    void hydrateFromServer()
+    void init()
 
     return () => {
       cancelled = true
     }
-  }, [hydrateFromServer])
+  }, [hydrateFromServer, save])
 
   const addRoom = useCallback((room: SavedRoom) => {
     setRooms(prev => {
@@ -139,7 +97,7 @@ export function useRooms(options: UseRoomsOptions = {}) {
       save(next)
       return next
     })
-  }, [])
+  }, [save])
 
   const removeRoom = useCallback((code: string) => {
     setRooms(prev => {
@@ -147,12 +105,12 @@ export function useRooms(options: UseRoomsOptions = {}) {
       save(next)
       return next
     })
-  }, [])
+  }, [save])
 
   const clearRooms = useCallback(() => {
     setRooms([])
     save([])
-  }, [])
+  }, [save])
 
   const getRoom = useCallback((code: string): SavedRoom | null => {
     return rooms.find(r => r.roomCode === code) ?? null

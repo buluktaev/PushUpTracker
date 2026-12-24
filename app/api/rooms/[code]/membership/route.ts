@@ -31,6 +31,7 @@ export async function DELETE(
       where: {
         roomId: room.id,
         userId: user.id,
+        removedAt: null,
       },
     })
 
